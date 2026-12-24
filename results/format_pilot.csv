@@ -1,0 +1,6 @@
+removed_blocks,questions,variants_per_question,forced_choice_all_correct,first_token_all_correct,allow_bold_all_correct
+full,800,4,249,237,245
+23+25,800,4,244,211,230
+23+26,800,4,253,135,135
+24+25,800,4,254,233,236
+26+27,800,4,257,254,256

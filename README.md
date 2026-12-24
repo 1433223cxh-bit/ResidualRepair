@@ -1,80 +1,64 @@
 # ResidualRepair
 
-**只看结果**　打开 [实验分析](RESULTS.md) 或下载仓库并解压，双击 `index.html` 即可离线回放。演示页展示已保存的预测，无需配置 GPU。
+**把被删层的残差拟合得更准，能否让模型答得更好？**
 
-**重新跑实验**　在 JupyterLab 打开 [主 Notebook](ResidualRepair-Mistral7B-AutoDL.ipynb)，先将 `DEADLINE` 改成自己的截止时间。原实验设置为北京时间 2026 年 12 月 28 日 00:00，超过该时间将无法启动实验。填 `""` 会取消日期限制。如果只想先跑约 6 小时，将 `WINDOWS` 设为 `1`。命令行示例中的日期也需相应修改。
+在 Mistral-7B-Instruct-v0.3 上固定 8 个剪枝位置、截距和秩 64，用两种方法近似各层的残差更新。低秩岭回归（RRR）在 8 个位置的留出误差均小于普通截断 SVD。将修复器接入模型后，主实验的问答 F1 差为 **−0.55 分**，按篇章配对的 95% 置信区间为 **[−1.42, +0.40]**。另两组校准样本的差值方向发生变化。
 
-在 Mistral-7B-Instruct-v0.3 上复现 [SHIFT-LLM](https://arxiv.org/html/2608.25068) 的仿射残差修复，检验普通截断 SVD 与固定偏置低秩岭回归在相同参数预算下的表现。预设主指标为 SQuAD 1.1 上的生成答案 token F1。另报告未见篇章上的局部误差、WikiText-2 困惑度和真实 KV 解码速度。实验设计、数学推导及局限见 [PLAN.md](PLAN.md)。
+[实验结果与输出案例](results/README.md) · [方法和推导](docs/method.md) · [19 组实测数据](results/scores.csv) · [复现实验 Notebook](notebooks/Reproduce.ipynb)
 
-## 单卡实测
+![左图比较八个位置的局部误差，右图比较同一验证集上三组校准样本的问答 F1 差值](results/figures/local-vs-qa.png)
 
-**Mistral-7B-Instruct-v0.3 · RTX 5090 · 124,132 条问答记录 · 19 个配置**
+## 主实验
 
-[交互式实验回放](index.html)　|　[结果解读](RESULTS.md)　|　[汇总数据](results/scores.csv)　|　[同题子集](results/subset.csv)
+SQuAD 1.1 验证集共 48 篇文章、10,570 道题。每题贪心生成，最多 32 个新词元。F1 按整段答案的词级重叠计分。局部误差在未参与拟合的训练篇章上测量。
 
-下载后双击 index.html 即可离线操作。也可把项目根目录作为静态站点。点击「查看这 2,048 道题的实际输出」切换层数、修复器与判分规则。「逐题回放」提供六个主方案的全量问答输出，支持按胜负筛选。
+| 模型 | 相对残差均方误差 ↓ | F1 ↑ | 完全匹配率 ↑ |
+|:--|--:|--:|--:|
+| 完整模型 | — | 83.37 | 67.27% |
+| 直接删除 8 层 | — | 19.81 | 1.94% |
+| 仅加固定偏置 | 1.0164 | 24.44 | 10.06% |
+| 截断 SVD | 0.8960 | 61.35 | 40.23% |
+| 低秩岭回归 | 0.8496 | 60.80 | 41.21% |
 
-![同题不同判分规则的实测差异](preview.png)
+SVD 相对直接删除提高 41.54 分，仍比完整模型低 22.02 分。两种低秩修复都提高了固定步解码吞吐，但这次变长批量问答的总耗时均未缩短。
 
-- 删除 8 个解码块后，普通 SVD 残差修复将 SQuAD 验证集 F1 从 19.81 提至 61.35，完整模型为 83.37。RRR 的独立局部残差误差在 8 个位置都更低，主比较 F1 差为 −0.55，95% 区间 [−1.42, +0.40]。
-- 在相同的 2,048 道题上，8 层 SVD 对直接删除的增益在统一改用首行评分后仍有 39.37 分，4 层的对应增益为 2.64 分。首行计分为事后诊断，不能替代实际在线停止测量。
-- SVD 的固定步解码吞吐为 104.73 token/s，完整模型为 80.53 token/s。10,570 题批处理日志总时长约 570 秒与 562 秒。单请求固定步吞吐与变长批处理时长需要分开报告。
+## 复现
 
-实验为方法级复现。所有文章级配对区间仅衡量给定配置和样本来源下的抽样不确定性。小型随机模型测试只检验程序实现。
+### 从逐题得分复算统计量
 
-### CPU 复核
-
-在项目根目录运行以下命令。原始 GPU 输出、SQuAD dev-v1.1.json 和模型的 tokenizer.json 由运行者本地提供。公共输入路径见 inputs.py。原始逐题文件和模型均未打包。
+仓库提供 124,132 条逐题分数，覆盖 19 个配置。以下命令在仓库根目录执行，仅依赖 Python 和 NumPy，无需联网下载权重。
 
 ```bash
-python audit_results.py Repair_FINAL.zip RepairRun/cache/dev-v1.1.json verify_output
-python replay_batches.py Repair_FINAL.zip RepairRun/cache/dev-v1.1.json RepairRun/cache/mistral/tokenizer.json verify_output/batch_work.json
+python tools/verify_tables.py
 ```
 
-audit_results.py 核对文件、模型配置记录、问题顺序、124,132 条预测的 F1 和 EM、汇总、13 组配对差的区间及校准不等式。replay_batches.py 仅需要 tokenizers 库，从输入长度、结束标志与原始输出长度重建批量生成步数。程序均不执行 ZIP 内代码。结果附在 results 目录，QA 的完整输出可在 index.html 内回放主方法，另可查看 4 层的同题对照。
+脚本按题号配对，复算全量与同题子集的指标、13 组配对差及首行评分的敏感性分析。已保存的逐题分数可用于复核统计量。要从文本重新判分，需要模型运行生成的原始预测文件。
 
-**演示页中的参考答案来自 [SQuAD v1.1](https://rajpurkar.github.io/SQuAD-explorer/)（Rajpurkar、Zhang、Lopyrev、Li），按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。** 对参考片段按题去重、重新排序，并附实测模型输出。演示页中改编的题库内容沿用该许可。
+### 从模型重新生成答案
 
-## 在 JupyterLab 中运行
-
-单独上传 [ResidualRepair-Mistral7B-AutoDL.ipynb](ResidualRepair-Mistral7B-AutoDL.ipynb)。使用 Linux、Python 3.10–3.12 和带 CUDA 的 PyTorch 2.8.0+cu128，建议 RTX 5090 32 GB、48 GB 以上内存、数据盘 35 GB 以上空余。Run All Cells 会将文本依赖安装在项目子目录并校验下载的数据与模型。使用绝对截止时间的目的在于保护本次算力预算，日后复现需把 DEADLINE 换成自己的 ISO 8601 时间或留空。
-
-默认每约 6 小时滚动保存一次，连续执行直到 5 个阶段完成或达到设定的截止时间。WINDOWS=1 限制一次只运行一个时间段。UNTIL=3 在主实验完成后结束。重新运行相同配置可跳过已完成的工作。每个问答文件 128 题，正在执行的一小段可能重算。运行目录不应由多个进程并发写入。
-
-## 在命令行运行
-
-先准备已能使用 CUDA 的 PyTorch。以下命令在当前 Python 环境下执行，建议先激活独立环境。脚本使用 Linux 文件锁防止重复启动。
+实测环境为 Linux、Python 3.12.3、PyTorch 2.8.0+cu128、RTX 5090 32 GB、BF16。以下命令以已安装 CUDA 版 PyTorch 的独立环境为起点。依赖版本见 [requirements.txt](requirements.txt)。
 
 ```bash
 python -m pip install -r requirements.txt
-python test_repair.py
-python test_pipeline.py
-python experiment.py --root RepairRun --hours 6 --windows 0 --until 5 --deadline "2026-12-28T00:00:00+08:00"
+python -m unittest discover -s tests -v
+python -m residualrepair --root RepairRun --batch 12 --until 5
 ```
 
-测试命令可在 CPU 上运行。第一个验证岭回归损失公式、最优截断、连续合并、缓存、左填充和恢复。第二个用随机模型验证暂停、重入、五个阶段、结果统计和打包。两者都无需外网或模型权重。命令行复现时可使用 --deadline "" 取消日期限制。
+[小型模型测试](tests/)覆盖回归目标、秩约束、连续修复器合并、KV 缓存、断点续跑及结果归档。正式实验校验模型和语料文件，按阶段保存至 `RepairRun/`。默认连续运行，每约六小时保存一次窗口结果。`--windows 1` 限制单次运行窗口数。`--deadline` 接受带时区的 ISO 8601 时间。源码和配置一致的运行可以从相同目录续跑。
 
-下载失败时可将 SQuAD 的 train-v1.1.json、dev-v1.1.json 及改名为 wikitest.parquet 的 WikiText-2 raw test 分片放到 RepairRun/cache。模型文件放入 RepairRun/cache/mistral，或者指定 --model。需要官方的三分片版本。每个文件的来源和 SHA-256 均在 inputs.py。程序不会直接信任镜像返回的文件。
+[Notebook](notebooks/Reproduce.ipynb) 依赖完整仓库，默认只复算已发布的结果。`GPU_RUN=True` 启用完整推理。[独立文本入口](tools/text_runner.py) 用于带有冲突的可选视觉、音频或科学计算依赖的镜像，接受与主程序相同的参数。
 
-## 查看结果
+### 独立核验新实验
 
-| 位置 | 内容 |
-|---|---|
-| RepairRun/STATUS.json、events.jsonl | 当前任务、时间戳和进度事件 |
-| RepairRun/Repair_stage_03.zip | 主实验结果，包含前两阶段 |
-| RepairRun/Repair_demo.html | 从第三阶段起可离线打开，切换方法，按胜负筛选，逐题查看生成答案 |
-| RepairRun/Repair_FINAL.zip | 全部 19 个条件的成绩、逐题预测、推理计时、配置、代码和演示页 |
-| RepairRun/results/fits/、local_transfer.json | 各层校准目标及独立数据相对残差均方误差，后者位于 results 目录下 |
-| RepairRun/results/summary.json、scores.csv | F1、EM、触顶率、PPL、速度与文章级配对重采样区间 |
-| RepairRun/patches | 仅本地保存的 safetensors 修复因子，结果包不含这些文件 |
+```bash
+python tools/audit_results.py RepairRun/Repair_FINAL.zip RepairRun/cache/dev-v1.1.json RepairRun/audit
+python tools/replay_batches.py RepairRun/Repair_FINAL.zip RepairRun/cache/dev-v1.1.json RepairRun/cache/mistral/tokenizer.json RepairRun/audit/batch_work.json
+```
 
-窗口和截止时间在任务安全检查点生效，不能替代云平台关机计划。只有 ALL_DONE 表示全部实验通过完整性检查。换实例时需保留运行目录、同版本软件与相同批量。结果 ZIP 仅供分析，不能单独恢复运行。
+第一条命令核对代码摘要、题目顺序与标注，重新计算 F1、完全匹配率、困惑度和配对区间。第二条按原始批量 12 还原每批解码步数，要求运行中没有自动缩小批量。归档不包含模型权重。运行时生成的预测、模型缓存和修复因子均不纳入版本控制。
 
-## 数据和范围
+## 研究范围与来源
 
-权重来自 [Mistral AI](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3)，题库来自 [SQuAD 1.1](https://rajpurkar.github.io/SQuAD-explorer/)（Rajpurkar 等，CC BY-SA 4.0），语言模型评测来自 [WikiText-2](https://huggingface.co/datasets/Salesforce/wikitext)。遵循各自的许可与署名要求。仓库不带模型权重和原始题库。演示页面中的参考片段再分发时请保留署名、许可和变更说明。
+本项目复现 [SHIFT-LLM](https://arxiv.org/abs/2608.25068) 的仿射修复思路，按 [ShortGPT](https://aclanthology.org/2025.findings-acl.1035/) 的 Block Influence 固定替换位置。比较实验采用相同截距下的两种低秩近似，另对输出长度和评分方式作事后检验。结果限于本仓库的模型、数据和推理配置。
 
-
-## AutoDL 依赖兼容
-
-Notebook 对自检与正式实验使用同一个纯文本子进程。命令行环境混有不兼容的 SciPy 时，将主程序命令的 python experiment.py 换为 python runtime/text_runner.py RepairRun/deps_v1 experiment.py，并保留后续参数。第二个参数应指向安装过 requirements.txt 的依赖目录。原始实验源码不变。
+模型来自 [Mistral AI](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3)，语料来自 [SQuAD 1.1](https://rajpurkar.github.io/SQuAD-explorer/) 和 [WikiText-2](https://huggingface.co/datasets/Salesforce/wikitext)。原始数据及模型沿用各自许可。

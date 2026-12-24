@@ -1,0 +1,76 @@
+{
+ "model": "mistralai/Mistral-7B-Instruct-v0.3",
+ "sha256": {
+  "dev-v1.1.json": "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9",
+  "train-v1.1.json": "3527663986b8295af4f7fcdff1ba1ff3f72d07d61a20f487cb238a6ef92fd955",
+  "wikitest.parquet": "5f1bea067869d04849c0f975a2b29c4ff47d867f484f5010ea5e861eab246d91",
+  "config.json": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+  "tokenizer_config.json": "0533dec9cfe319163801b6618d0f3ec9cfa126b6288e3df5deca6e32acb09cd2",
+  "tokenizer.json": "e553af6fff7d7ad76e830608b218c5c0b0822998d5a1a96099a74cd3c1cb1a49",
+  "model.safetensors.index.json": "e489ba553b87cde188d921b1a8283c2e0b9d33d635b88147d96ff0fcd6250016",
+  "model-00001-of-00003.safetensors": "ce6fb6f6f4d0183f4813cbf4ece24109da629a08d4210da46f77e1d8b0bd5c19",
+  "model-00002-of-00003.safetensors": "8c0e72f148366b6a3709e002a98706a33d31aec8515090c856c95b2044f92ae0",
+  "model-00003-of-00003.safetensors": "905dd405363e43d95779c1c1155a2dbfd36155914ae95dbd934e12e490cfb4ca"
+ },
+ "stats": {
+  "qa": 10570,
+  "articles": 48,
+  "prompt_tokens": 2517564,
+  "max_prompt": 904,
+  "wiki_blocks": 326,
+  "wiki_scored_tokens": 333498,
+  "bi_tokens": 512000,
+  "fit_tokens_per_split": 131072,
+  "test_order": "a4004b9cf2b0385e768a82d87287e030b4a19b801ad24c3a4d937118d141fe4c"
+ },
+ "primary": "BI8 RRR64 minus SVD64 SQuAD dev article-paired token F1",
+ "seed": 3407,
+ "lambda_relative": 0.001,
+ "max_new_tokens": 32,
+ "tf32": false,
+ "ranks": [
+  16,
+  64,
+  256
+ ],
+ "primary_arms": [
+  "full",
+  "skip",
+  "svd64",
+  "rrr64",
+  "bias",
+  "tail"
+ ],
+ "secondary_arms": [
+  "svd16",
+  "rrr16",
+  "svd256",
+  "rrr256",
+  "svd64_k4",
+  "rrr64_k4",
+  "skip_k4",
+  "svd64_small",
+  "rrr64_small"
+ ],
+ "repeat_arms": [
+  "svd64_s1",
+  "rrr64_s1",
+  "svd64_s2",
+  "rrr64_s2"
+ ],
+ "code": {
+  "dashboard.py": "25ee7f74e4c78cb800cbf6760af3771d03dfbaa46646b0014c3576a80e02a550",
+  "experiment.py": "88e14b06b55004ba714d354444bf0187fc8a94682b8a71332f15373dc7c3fc6c",
+  "inputs.py": "2ef6bf8e59cc2787760063350013047c1abbc27f53d70a9823735b47ffe06409",
+  "record.py": "67bb30146ad670c6399ce94bf11d078903e99781d3c0f981c04e3875e10c8765",
+  "repair.py": "c141cdd58137d3ed34fc00250f4bed9f8f1c3652ada92fec9fd6780e8d542ca6",
+  "test_pipeline.py": "3baa5a5253c28e8d9b83ad0363fb4ae5e564e40177b08b1e3dd191e4fed4ed67",
+  "test_repair.py": "051c38b33a1fa74523e4f148f8bdcaa63662cb0befe3b041edbf4ef21f3f6533"
+ },
+ "torch": "2.8.0+cu128",
+ "transformers": "4.57.3",
+ "batch": 12,
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "dtype": "bfloat16",
+ "python": "3.12.3"
+}

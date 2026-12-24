@@ -7,3 +7,8 @@ RepairRun*/
 *.zip
 .env
 .venv/
+
+.ruff_cache/
+.pytest_cache/
+*.part
+*.partial
