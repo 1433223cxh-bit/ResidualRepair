@@ -26,7 +26,7 @@ $$
 对 $A$ 配方，正规方程使交叉项消失。令 $G=H^\top H+\lambda I$，则
 
 $$
-L(A,b_*)-L(A_*,b_*)=\mathrm{tr}\big[(A-A_*)^\top G(A-A_*)\big].
+L(A,b_*) - L(A_*,b_*) = \mathrm{tr}\big[(A - A_*)^\top G (A - A_*)\big].
 $$
 
 | 方案 | 取前 $r$ 个特征向量的矩阵 | 优化目标 |
